@@ -8,6 +8,7 @@
 const STORAGE_KEY = "pinboardFileUrl";
 const MENU_SAVE_PAGE = "lingatu-guardar-pagina";
 const MENU_ADD_SELECTION_NOTE = "lingatu-anadir-seleccion-nota";
+const MENU_SAVE_SELECTION_TXT = "lingatu-guardar-seleccion-txt";
 
 // Los textos visibles salen de _locales/{es,en}/messages.json, el mecanismo
 // nativo de Chrome: aquí el idioma lo decide el navegador, no el selector de la
@@ -208,6 +209,127 @@ function quoteSelection(text) {
   return clean.split("\n").map((line) => (line.trim() ? `> ${line}` : ">")).join("\n");
 }
 
+// Nombre del .txt a partir del título de la pestaña. Se cambian por un espacio
+// los caracteres que Windows no admite, los de control y los invisibles (toda
+// la categoría Unicode Cf: bidi, ancho cero, U+2060, guion blando...; un título
+// hostil podría usarlos para disfrazar la extensión o parecer otro nombre): el
+// archivo puede acabar en cualquier
+// sistema y el nombre tiene que servir en todos sin sorpresas.
+const TXT_INVALID_CHARS = /[<>:"/\\|?*\u0000-\u001F\u0080-\u009F\u2028\u2029\p{Cf}]/gu;
+const TXT_MAX_BASE_CODE_POINTS = 100;
+// Windows reserva también COM y LPT con los superíndices ¹²³, aunque haya extensión.
+const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9\u00B9\u00B2\u00B3]|LPT[1-9\u00B9\u00B2\u00B3])$/i;
+
+function isBlankSelection(text) {
+  return String(text || "").trim() === "";
+}
+
+function trimTxtBaseEdges(value) {
+  return value.replace(/^[ .]+|[ .]+$/g, "");
+}
+
+function sanitizeTxtBase(value) {
+  return trimTxtBaseEdges(
+    String(value || "")
+      .replace(TXT_INVALID_CHARS, " ")
+      .replace(/\s+/g, " ")
+  );
+}
+
+// Corta por puntos de código y no por unidades UTF-16: un slice() normal
+// podría partir un emoji (par sustituto) y dejar el nombre con un carácter roto.
+function truncateTxtCodePoints(value, max) {
+  const points = Array.from(value);
+  return points.length > max ? points.slice(0, max).join("") : value;
+}
+
+// En Windows el nombre antes del primer punto no puede ser un dispositivo.
+// El "_" va pegado a esa primera parte, no al final: "con.notas" seguiría
+// siendo reservado si se convirtiera en "con.notas_".
+function avoidWindowsReservedBase(base) {
+  const dot = base.indexOf(".");
+  const first = dot === -1 ? base : base.slice(0, dot);
+  if (!WINDOWS_RESERVED_NAME.test(first)) return base;
+  return first + "_" + base.slice(first.length);
+}
+
+function hostNameFromUrl(url) {
+  const raw = String(url || "");
+  if (!/^https?:\/\//i.test(raw)) return "";
+  try {
+    return new URL(raw).hostname.replace(/^www\./i, "");
+  } catch (err) {
+    return "";
+  }
+}
+
+function buildTxtFileName(title, url, fallbackName) {
+  let base = sanitizeTxtBase(title);
+  base = trimTxtBaseEdges(truncateTxtCodePoints(base, TXT_MAX_BASE_CODE_POINTS));
+
+  if (!base) {
+    const host = sanitizeTxtBase(hostNameFromUrl(url));
+    base = trimTxtBaseEdges(truncateTxtCodePoints(host, TXT_MAX_BASE_CODE_POINTS));
+  }
+  if (!base) {
+    const fallback = sanitizeTxtBase(fallbackName);
+    base = trimTxtBaseEdges(truncateTxtCodePoints(fallback, TXT_MAX_BASE_CODE_POINTS));
+  }
+
+  // El "_" de un nombre reservado se añade después del primer recorte, así que
+  // se vuelve a aplicar el límite para no pasar de 100 puntos de código.
+  base = trimTxtBaseEdges(truncateTxtCodePoints(avoidWindowsReservedBase(base), TXT_MAX_BASE_CODE_POINTS));
+  return base + ".txt";
+}
+
+// Se serializa y se inyecta en la página, así que no puede referenciar nada de
+// este service worker (ni msg, ni constantes, ni funciones de aquí). Corre en el
+// mundo aislado por defecto y solo usa el DOM de la pestaña activa, que
+// activeTab ya concede al invocar el menú contextual. El Blob guarda el texto
+// tal cual, sin BOM ni normalizar saltos de línea.
+function triggerTextDownload(text, fileName) {
+  let objectUrl = null;
+  let link = null;
+  try {
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+    objectUrl = URL.createObjectURL(blob);
+    link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = fileName;
+    link.style.display = "none";
+    // El DOM es compartido con la página: ella puede ver el enlace y cancelar
+    // el clic. Nuestro oyente en el propio <a> deja constancia de si el clic
+    // llegó hasta él y de si alguien lo canceló después (defaultPrevented se
+    // lee al terminar el despacho, así que cuenta también a los oyentes que
+    // actúan en la fase de burbujeo).
+    let seen = null;
+    link.addEventListener("click", (event) => {
+      seen = event;
+    });
+    document.documentElement.appendChild(link);
+    link.click();
+    link.remove();
+    if (!seen || seen.defaultPrevented) {
+      URL.revokeObjectURL(objectUrl);
+      return { ok: false, reason: "clic cancelado por la página" };
+    }
+    // La descarga empieza al pulsar el enlace, pero el navegador puede tardar
+    // en leer el Blob; se revoca tarde para no cortarla en seco.
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+    return { ok: true };
+  } catch (err) {
+    // Si algo falla tras crear la URL, no se deja el Blob vivo hasta que la
+    // pestaña se cierre.
+    try {
+      if (link) link.remove();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    } catch (cleanupErr) {
+      // Nada más que hacer: se informa del fallo original.
+    }
+    return { ok: false, reason: String((err && err.message) || err) };
+  }
+}
+
 // Parte común de los dos flujos: comprueba que Lingatu está configurado, lee
 // los datos de la pestaña activa y localiza (o abre en segundo plano) la
 // pestaña de Lingatu. Devuelve null si no hay nada configurado todavía.
@@ -270,6 +392,55 @@ async function addSelectionNote(tab, selectionText) {
   }
 }
 
+async function reportTxtFailure(tab, err) {
+  flashBadge("!", "#c0392b");
+  console.warn("Lingatu Connector: no se pudo guardar la selección como TXT.", err);
+  await showPageToast(tab.id, msg("toastTxtFailed"), msg("toastTxtFailedDetail"), true);
+}
+
+// Descarga exactamente la selección como .txt sin pedir el permiso downloads:
+// activeTab ya cubre la pestaña al pulsar el menú, y la descarga se dispara
+// desde la propia página con un Blob y un <a download>. No lee ni escribe
+// Lingatu, no usa su puente y no deja rastro en la aplicación.
+//
+// El Blob se crea en el marco donde el usuario seleccionó el texto (frameId de
+// la información del menú): si la selección está en un iframe de otro origen,
+// meter su texto en el DOM del marco principal lo expondría a ese sitio. Si ese
+// marco no admite la inyección se avisa del error; nunca se reintenta en el
+// marco principal.
+async function saveSelectionAsTxt(tab, selectionText, frameId) {
+  if (isBlankSelection(selectionText)) {
+    await showPageToast(tab.id, msg("toastTxtEmpty"), "", true);
+    return;
+  }
+
+  const fileName = buildTxtFileName(tab.title, tab.url, msg("downloadFallbackName"));
+  const target = Number.isInteger(frameId) && frameId >= 0
+    ? { tabId: tab.id, frameIds: [frameId] }
+    : { tabId: tab.id };
+  let result;
+  try {
+    const injection = await chrome.scripting.executeScript({
+      target,
+      func: triggerTextDownload,
+      args: [selectionText, fileName]
+    });
+    result = injection && injection[0] ? injection[0].result : null;
+  } catch (err) {
+    await reportTxtFailure(tab, err);
+    return;
+  }
+
+  // Se detectan los fallos que la extensión puede ver: las páginas donde no se
+  // puede inyectar lanzan; las que sí lo permiten devuelven ok:false si algo
+  // falla al preparar el enlace o si la página cancela el clic. Lo que el
+  // navegador decida después (CSP, sandbox, políticas) no se comunica a la
+  // extensión sin el permiso downloads, así que ese caso no se puede avisar.
+  if (!result || !result.ok) {
+    await reportTxtFailure(tab, result && result.reason);
+  }
+}
+
 chrome.runtime.onInstalled.addListener(() => {
   // removeAll antes de crear: onInstalled también se dispara al actualizar la
   // extensión, y crear un id que ya existe lanza error.
@@ -282,6 +453,11 @@ chrome.runtime.onInstalled.addListener(() => {
     chrome.contextMenus.create({
       id: MENU_ADD_SELECTION_NOTE,
       title: msg("menuAddSelectionNote"),
+      contexts: ["selection"]
+    });
+    chrome.contextMenus.create({
+      id: MENU_SAVE_SELECTION_TXT,
+      title: msg("menuSaveSelectionTxt"),
       contexts: ["selection"]
     });
   });
@@ -303,6 +479,8 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
       await savePage(tab);
     } else if (info.menuItemId === MENU_ADD_SELECTION_NOTE) {
       await addSelectionNote(tab, info.selectionText);
+    } else if (info.menuItemId === MENU_SAVE_SELECTION_TXT) {
+      await saveSelectionAsTxt(tab, info.selectionText, info.frameId);
     }
   } catch (err) {
     flashBadge("!", "#c0392b");
