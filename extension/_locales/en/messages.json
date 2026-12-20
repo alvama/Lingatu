@@ -4,7 +4,7 @@
     "description": "Nombre de la extensión, visible en la tienda y en chrome://extensions."
   },
   "extDescription": {
-    "message": "Save bookmarks: add the active tab to your local Lingatu and, with a right click, the selection as a note on the link.",
+    "message": "Save bookmarks: add the active tab to your local Lingatu and, with a right click, the selection as a note or as a TXT file.",
     "description": "Descripción de la extensión en la tienda."
   },
   "actionTitle": {

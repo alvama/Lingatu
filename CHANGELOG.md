@@ -7,9 +7,23 @@ y este proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+## [1.11.0] - 2026-12-20
+
+Lingatu pasa a la **1.11.0** y Lingatu Connector a la **1.4.0**. La aplicación
+(`lingatu.html`) no cambia de comportamiento en esta versión: la novedad está en
+la extensión.
+
 ### Añadido
 
-- **«Guardar selección como TXT» en la extensión Lingatu Connector**: nueva
+- **Guardar el texto que seleccionas en un archivo TXT, con un clic derecho.**
+  Selecciona texto en cualquier página, pulsa el botón derecho y elige
+  **«Guardar selección como TXT»** (en inglés, «Save selection as TXT»): el
+  navegador descarga un `.txt` con exactamente ese texto, sin copiarlo, sin abrir
+  Lingatu y sin haber guardado antes el enlace. El archivo se llama como la
+  página y, si ya existe uno con ese nombre, el navegador no lo sobrescribe
+  en silencio (añade « (1)» o te pregunta dónde guardarlo). Es la salida rápida
+  para quedarte con un fragmento cuando no quieres convertirlo en nota.
+- **Cómo funciona «Guardar selección como TXT»**: nueva
   entrada de menú contextual (visible solo con texto seleccionado) que descarga
   **exactamente** la selección como archivo `.txt` UTF-8, sin BOM, sin añadir
   cabeceras ni metadatos y sin tocar los datos de Lingatu. El nombre se deriva
@@ -28,6 +42,30 @@ y este proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   cubre nombre, contenido exacto, menús, errores, manifiesto e i18n;
   `tools/generar_extension_dev.py` crea `dev-build/` con `version_name` DEV y
   `[DEV] ` en el nombre de todos los idiomas, sin tocar `extension/`.
+
+### Cambiado
+
+- **Lingatu Connector sube a la versión 1.4.0, sin permisos nuevos** (los mismos
+  que la 1.2.1 publicada en la Chrome Web Store: `activeTab`, `contextMenus`,
+  `scripting`, `storage` y acceso a archivos locales). La 1.3.0 —la extensión
+  traducida al español y al inglés, que ya describía la 1.10.0— no llegó a
+  publicarse en la tienda: se publica integrada en la 1.4.0. La descripción que
+  muestra la tienda pasa a mencionar el TXT.
+- La **política de privacidad** explica ahora lo que ocurre con el texto
+  seleccionado en las dos opciones del clic derecho: sigue sin salir de tu
+  equipo.
+
+### Cómo actualizar
+
+- **Aplicación**: descarga el `lingatu.html` de esta versión y ábrelo como
+  siempre. Tus datos viven en el navegador, no en el archivo: **exporta tus
+  enlaces antes de cambiar de archivo**, como con cualquier actualización.
+- **Extensión**: se actualiza sola desde la Chrome Web Store cuando Google
+  apruebe la 1.4.0. Si quieres la 1.4.0 antes, descarga
+  `Lingatu-Connector-v1.4.0.zip` de esta versión, descomprímelo, abre
+  `chrome://extensions`, activa «Modo de desarrollador» y elige «Cargar
+  descomprimida». Esa copia convive mal con la de la tienda (mismo nombre):
+  desactiva o quita una de las dos.
 
 ## [1.10.0] - 2026-08-16
 
@@ -682,6 +720,7 @@ Chrome/Edge.
 - Icono compartido entre la app y la extensión.
 - App vacía por defecto al primer uso.
 
+[1.11.0]: https://github.com/alvama/Lingatu/releases/tag/v1.11.0
 [1.10.0]: https://github.com/alvama/Lingatu/releases/tag/v1.10.0
 [1.9.0]: https://github.com/alvama/PinBoard/releases/tag/v1.9.0
 [1.8.0]: https://github.com/alvama/PinBoard/releases/tag/v1.8.0
