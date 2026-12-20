@@ -7,6 +7,24 @@ y este proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Añadido
+
+- **«Guardar selección como TXT» en la extensión Lingatu Connector**: nueva
+  entrada de menú contextual (visible solo con texto seleccionado) que descarga
+  **exactamente** la selección como archivo `.txt` UTF-8, sin BOM, sin añadir
+  cabeceras ni metadatos y sin tocar los datos de Lingatu. El nombre se deriva
+  del título de la pestaña (con caracteres inválidos, invisibles y nombres
+  reservados de Windows saneados, 100 puntos de código como máximo, y el host o
+  un nombre de reserva si no sirve). No pide el permiso `downloads`: usa
+  `activeTab` y `scripting` para inyectar una función autocontenida que crea un
+  `Blob` y pulsa un `<a download>` en la página. Las páginas donde no se puede
+  inyectar muestran aviso de error y badge rojo en lugar de descargar.
+- **Pruebas automáticas y generador de versión DEV de la extensión**:
+  `tools/test-guardar-seleccion.mjs` (solo `node:test`, sin dependencias)
+  cubre nombre, contenido exacto, menús, errores, manifiesto e i18n;
+  `tools/generar_extension_dev.py` crea `dev-build/` con `version_name` DEV y
+  `[DEV] ` en el nombre de todos los idiomas, sin tocar `extension/`.
+
 ## [1.10.0] - 2026-08-16
 
 ### Añadido

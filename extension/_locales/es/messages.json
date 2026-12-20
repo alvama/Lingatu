@@ -20,6 +20,10 @@
     "message": "Añadir selección como nota en Lingatu",
     "description": "Menú contextual sobre una selección de texto."
   },
+  "menuSaveSelectionTxt": {
+    "message": "Guardar selección como TXT",
+    "description": "Menú contextual sobre una selección de texto."
+  },
 
   "optionsTitle": {
     "message": "Configuración — Lingatu Connector"
@@ -56,6 +60,22 @@
   },
   "toastNoteFailedDetail": {
     "message": "Lingatu no respondió. Comprueba que la pestaña de Lingatu está actualizada."
+  },
+  "toastTxtEmpty": {
+    "message": "No hay texto seleccionado",
+    "description": "Aviso al pedir guardar como TXT sin selección."
+  },
+  "toastTxtFailed": {
+    "message": "No se pudo guardar el archivo",
+    "description": "Título del aviso cuando falla la descarga del TXT."
+  },
+  "toastTxtFailedDetail": {
+    "message": "Esta página no permite descargar desde ella. Copia el texto a mano.",
+    "description": "Detalle del aviso cuando la página no permite descargar."
+  },
+  "downloadFallbackName": {
+    "message": "seleccion",
+    "description": "Nombre del archivo TXT cuando el título y la URL no sirven."
   },
   "toastNoteCountOne": {
     "message": " · $COUNT$ nota en este enlace",

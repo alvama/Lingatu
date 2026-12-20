@@ -28,5 +28,8 @@ Thumbs.db
 # Paquete generado para la Chrome Web Store (regenerable con tools/empaquetar_extension.py)
 store/*.zip
 
+# Copia DEV de la extensión (regenerable con tools/generar_extension_dev.py)
+dev-build/
+
 # Kit de actualización para nlevia
 nlevia/
