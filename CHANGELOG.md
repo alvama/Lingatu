@@ -17,8 +17,12 @@ y este proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
   reservados de Windows saneados, 100 puntos de código como máximo, y el host o
   un nombre de reserva si no sirve). No pide el permiso `downloads`: usa
   `activeTab` y `scripting` para inyectar una función autocontenida que crea un
-  `Blob` y pulsa un `<a download>` en la página. Las páginas donde no se puede
-  inyectar muestran aviso de error y badge rojo en lugar de descargar.
+  `Blob` y pulsa un `<a download>` en el marco donde se hizo la selección (no
+  en el principal, para no exponer a la página que incrusta el texto de un
+  iframe). Las páginas donde no se puede inyectar, o que cancelan el clic,
+  muestran badge rojo y aviso de error en lugar de descargar. Sin el permiso
+  `downloads`, lo que el navegador decida después del clic (CSP, políticas) no
+  se puede detectar.
 - **Pruebas automáticas y generador de versión DEV de la extensión**:
   `tools/test-guardar-seleccion.mjs` (solo `node:test`, sin dependencias)
   cubre nombre, contenido exacto, menús, errores, manifiesto e i18n;

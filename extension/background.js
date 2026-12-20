@@ -210,12 +210,15 @@ function quoteSelection(text) {
 }
 
 // Nombre del .txt a partir del título de la pestaña. Se cambian por un espacio
-// los caracteres que Windows no admite, los de control y los invisibles (bidi,
-// ancho cero, separadores Unicode): el archivo puede acabar en cualquier
+// los caracteres que Windows no admite, los de control y los invisibles (toda
+// la categoría Unicode Cf: bidi, ancho cero, U+2060, guion blando...; un título
+// hostil podría usarlos para disfrazar la extensión o parecer otro nombre): el
+// archivo puede acabar en cualquier
 // sistema y el nombre tiene que servir en todos sin sorpresas.
-const TXT_INVALID_CHARS = /[<>:"/\\|?*\u0000-\u001F\u0080-\u009F\u2028\u2029\u200E\u200F\u202A-\u202E\u2066-\u2069\u200B-\u200D\uFEFF]/g;
+const TXT_INVALID_CHARS = /[<>:"/\\|?*\u0000-\u001F\u0080-\u009F\u2028\u2029\p{Cf}]/gu;
 const TXT_MAX_BASE_CODE_POINTS = 100;
-const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i;
+// Windows reserva también COM y LPT con los superíndices ¹²³, aunque haya extensión.
+const WINDOWS_RESERVED_NAME = /^(?:CON|PRN|AUX|NUL|COM[1-9\u00B9\u00B2\u00B3]|LPT[1-9\u00B9\u00B2\u00B3])$/i;
 
 function isBlankSelection(text) {
   return String(text || "").trim() === "";
@@ -273,7 +276,9 @@ function buildTxtFileName(title, url, fallbackName) {
     base = trimTxtBaseEdges(truncateTxtCodePoints(fallback, TXT_MAX_BASE_CODE_POINTS));
   }
 
-  base = avoidWindowsReservedBase(base);
+  // El "_" de un nombre reservado se añade después del primer recorte, así que
+  // se vuelve a aplicar el límite para no pasar de 100 puntos de código.
+  base = trimTxtBaseEdges(truncateTxtCodePoints(avoidWindowsReservedBase(base), TXT_MAX_BASE_CODE_POINTS));
   return base + ".txt";
 }
 
@@ -283,21 +288,44 @@ function buildTxtFileName(title, url, fallbackName) {
 // activeTab ya concede al invocar el menú contextual. El Blob guarda el texto
 // tal cual, sin BOM ni normalizar saltos de línea.
 function triggerTextDownload(text, fileName) {
+  let objectUrl = null;
+  let link = null;
   try {
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const objectUrl = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    objectUrl = URL.createObjectURL(blob);
+    link = document.createElement("a");
     link.href = objectUrl;
     link.download = fileName;
     link.style.display = "none";
+    // El DOM es compartido con la página: ella puede ver el enlace y cancelar
+    // el clic. Nuestro oyente en el propio <a> deja constancia de si el clic
+    // llegó hasta él y de si alguien lo canceló después (defaultPrevented se
+    // lee al terminar el despacho, así que cuenta también a los oyentes que
+    // actúan en la fase de burbujeo).
+    let seen = null;
+    link.addEventListener("click", (event) => {
+      seen = event;
+    });
     document.documentElement.appendChild(link);
     link.click();
     link.remove();
+    if (!seen || seen.defaultPrevented) {
+      URL.revokeObjectURL(objectUrl);
+      return { ok: false, reason: "clic cancelado por la página" };
+    }
     // La descarga empieza al pulsar el enlace, pero el navegador puede tardar
     // en leer el Blob; se revoca tarde para no cortarla en seco.
     setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
     return { ok: true };
   } catch (err) {
+    // Si algo falla tras crear la URL, no se deja el Blob vivo hasta que la
+    // pestaña se cierre.
+    try {
+      if (link) link.remove();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    } catch (cleanupErr) {
+      // Nada más que hacer: se informa del fallo original.
+    }
     return { ok: false, reason: String((err && err.message) || err) };
   }
 }
@@ -374,17 +402,26 @@ async function reportTxtFailure(tab, err) {
 // activeTab ya cubre la pestaña al pulsar el menú, y la descarga se dispara
 // desde la propia página con un Blob y un <a download>. No lee ni escribe
 // Lingatu, no usa su puente y no deja rastro en la aplicación.
-async function saveSelectionAsTxt(tab, selectionText) {
+//
+// El Blob se crea en el marco donde el usuario seleccionó el texto (frameId de
+// la información del menú): si la selección está en un iframe de otro origen,
+// meter su texto en el DOM del marco principal lo expondría a ese sitio. Si ese
+// marco no admite la inyección se avisa del error; nunca se reintenta en el
+// marco principal.
+async function saveSelectionAsTxt(tab, selectionText, frameId) {
   if (isBlankSelection(selectionText)) {
     await showPageToast(tab.id, msg("toastTxtEmpty"), "", true);
     return;
   }
 
   const fileName = buildTxtFileName(tab.title, tab.url, msg("downloadFallbackName"));
+  const target = Number.isInteger(frameId) && frameId >= 0
+    ? { tabId: tab.id, frameIds: [frameId] }
+    : { tabId: tab.id };
   let result;
   try {
     const injection = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target,
       func: triggerTextDownload,
       args: [selectionText, fileName]
     });
@@ -394,8 +431,11 @@ async function saveSelectionAsTxt(tab, selectionText) {
     return;
   }
 
-  // Las páginas donde no se puede inyectar lanzan; las que sí lo permiten pero
-  // no dejan descargar devuelven ok:false. El usuario tiene que verlo en ambas.
+  // Se detectan los fallos que la extensión puede ver: las páginas donde no se
+  // puede inyectar lanzan; las que sí lo permiten devuelven ok:false si algo
+  // falla al preparar el enlace o si la página cancela el clic. Lo que el
+  // navegador decida después (CSP, sandbox, políticas) no se comunica a la
+  // extensión sin el permiso downloads, así que ese caso no se puede avisar.
   if (!result || !result.ok) {
     await reportTxtFailure(tab, result && result.reason);
   }
@@ -440,7 +480,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     } else if (info.menuItemId === MENU_ADD_SELECTION_NOTE) {
       await addSelectionNote(tab, info.selectionText);
     } else if (info.menuItemId === MENU_SAVE_SELECTION_TXT) {
-      await saveSelectionAsTxt(tab, info.selectionText);
+      await saveSelectionAsTxt(tab, info.selectionText, info.frameId);
     }
   } catch (err) {
     flashBadge("!", "#c0392b");

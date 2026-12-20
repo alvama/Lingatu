@@ -2,6 +2,9 @@
 // Se cargan extension/background.js en un contexto vm con un Chrome simulado:
 // el acceso a storage, downloads, fetch, XMLHttpRequest y WebSocket lanza para
 // comprobar que la función nueva no los usa. Datos solo ficticios.
+// Aviso: node:vm NO es un sandbox de seguridad. Solo simula el entorno de Chrome
+// para el código de extension/; no ejecutes estas pruebas sobre una revisión de
+// origen no fiable fuera de un entorno desechable y sin secretos.
 import test from "node:test";
 import assert from "node:assert/strict";
 import vm from "node:vm";
@@ -46,6 +49,7 @@ function createHarness({ messages = messagesEs, allowStorage = false } = {}) {
     storageGetCalls: 0,
     downloadFn: null,
     behavior: "success",
+    cancelClick: false,
   };
 
   let blobSeq = 0;
@@ -76,8 +80,18 @@ function createHarness({ messages = messagesEs, allowStorage = false } = {}) {
         style: {},
         clicks: 0,
         removed: false,
+        listeners: [],
+        addEventListener(type, fn) {
+          assert.equal(type, "click");
+          this.listeners.push(fn);
+        },
         click() {
           this.clicks += 1;
+          // Despacho simulado: la página puede cancelar el clic o tragárselo
+          // antes de que llegue al <a> (stopPropagation en captura).
+          if (state.behavior === "swallowclick") return;
+          const event = { defaultPrevented: state.cancelClick };
+          for (const fn of this.listeners) fn(event);
         },
         remove() {
           this.removed = true;
@@ -141,6 +155,9 @@ function createHarness({ messages = messagesEs, allowStorage = false } = {}) {
     scripting: {
       async executeScript(config) {
         state.executeScriptCalls.push(config);
+        if (state.behavior === "throwall") {
+          throw new Error("pestaña no inyectable");
+        }
         if (config.func === state.downloadFn) {
           state.downloadCalls.push(config);
           if (state.behavior === "throw") {
@@ -330,6 +347,24 @@ test("nombre: evita nombres reservados de Windows sin distinguir mayúsculas", (
   assert.equal(build("CONsole", "", "seleccion"), "CONsole.txt");
 });
 
+test("nombre: reservados con superíndices de Windows y sin pasar de 100 puntos", () => {
+  const build = createHarness().context.buildTxtFileName;
+  assert.equal(build("COM\u00B9.informe", "", "seleccion"), "COM\u00B9_.informe.txt");
+  assert.equal(build("lpt\u00B2", "", "seleccion"), "lpt\u00B2_.txt");
+  assert.equal(build("COM\u00B3", "", "seleccion"), "COM\u00B3_.txt");
+  // Reservado con sufijo justo en el límite: el "_" no puede hacer pasar de 100.
+  const longName = build("CON." + "a".repeat(96), "", "seleccion");
+  assert.equal(Array.from(longName.slice(0, -4)).length <= 100, true);
+  assert.equal(longName.startsWith("CON_."), true);
+  assert.equal(longName.endsWith(".txt"), true);
+});
+
+test("nombre: los caracteres de formato (Cf) como U+2060 y el guion blando pasan a espacio", () => {
+  const build = createHarness().context.buildTxtFileName;
+  assert.equal(build("a\u2060b\u00ADc\u061Cd", "", "seleccion"), "a b c d.txt");
+  assert.equal(build("\u2060\u2060", "https://www.ejemplo.test/x", "seleccion"), "ejemplo.test.txt");
+});
+
 test("isBlankSelection distingue vacío/espacios de texto real", () => {
   const isBlank = createHarness().context.isBlankSelection;
   assert.equal(isBlank(""), true);
@@ -348,6 +383,7 @@ const contentCases = [
   { name: "japonés", text: "日本語のテキスト（架空）" },
   { name: "emoji con selector y familia ZWJ", text: "Corazón ❤️ y familia 👨‍👩‍👧‍👦 intactos." },
   { name: "caracteres especiales", text: '<script>&"\'</script>' },
+  { name: "espacios y saltos en los bordes (sin trim)", text: "  \n\t Texto con bordes ficticios \n\n  " },
 ];
 
 for (const contentCase of contentCases) {
@@ -407,10 +443,15 @@ test("triggerTextDownload es autocontenida al serializarla", () => {
   const isoDocument = {
     documentElement: { appendChild() {} },
     createElement() {
+      const listeners = [];
       anchorSeen = {
         style: {},
+        addEventListener(type, fn) {
+          listeners.push(fn);
+        },
         click() {
           clicks += 1;
+          for (const fn of listeners) fn({ defaultPrevented: false });
         },
         remove() {},
       };
@@ -533,6 +574,89 @@ test("executeScript con ok:false: badge rojo y toast de error", async () => {
   h.state.behavior = "okfalse";
   await downloadViaMenu(h, "Texto ficticio", { tabId: 5 });
   assertTxtFailure(h, 5);
+});
+
+test("la selección se descarga en el marco donde se hizo, no en el principal", async () => {
+  const h = createHarness();
+  await h.clickMenuItem(
+    { menuItemId: "lingatu-guardar-seleccion-txt", selectionText: "Texto ficticio de un iframe", frameId: 3 },
+    { id: 42, title: "Nota ficticia", url: "https://ejemplo.test/nota" }
+  );
+  const s = h.state;
+  assert.equal(s.downloadCalls.length, 1);
+  assert.deepEqual(plain(s.downloadCalls[0].target), { tabId: 42, frameIds: [3] });
+  assert.equal(s.toastCalls.length, 0);
+
+  // Marco principal explícito (frameId 0).
+  const h0 = createHarness();
+  await h0.clickMenuItem(
+    { menuItemId: "lingatu-guardar-seleccion-txt", selectionText: "Texto ficticio", frameId: 0 },
+    { id: 42, title: "Nota ficticia", url: "https://ejemplo.test/nota" }
+  );
+  assert.deepEqual(plain(h0.state.downloadCalls[0].target), { tabId: 42, frameIds: [0] });
+});
+
+test("si el marco de la selección no admite la inyección, no se reintenta en el principal", async () => {
+  const h = createHarness();
+  h.state.behavior = "throw";
+  await h.clickMenuItem(
+    { menuItemId: "lingatu-guardar-seleccion-txt", selectionText: "Texto ficticio de un iframe", frameId: 3 },
+    { id: 5, title: "Nota ficticia", url: "https://ejemplo.test/nota" }
+  );
+  const s = h.state;
+  // Una sola inyección con el texto (la del marco 3) y un aviso sin texto de la selección.
+  assert.equal(s.downloadCalls.length, 1);
+  assert.deepEqual(plain(s.downloadCalls[0].target), { tabId: 5, frameIds: [3] });
+  assert.equal(s.toastCalls.length, 1);
+  assert.equal(JSON.stringify(plain(s.toastCalls[0].args)).includes("iframe"), false);
+  assert.equal(s.badgeText.at(-1).text, "!");
+});
+
+test("si la página cancela el clic o se lo traga, la descarga se da por fallida y se revoca la URL", async () => {
+  for (const mode of ["cancel", "swallow"]) {
+    const h = createHarness();
+    if (mode === "cancel") h.state.cancelClick = true;
+    else h.state.behavior = "swallowclick";
+    await downloadViaMenu(h, "Texto ficticio", { tabId: 5 });
+    const s = h.state;
+    assert.equal(s.downloadCalls.length, 1, mode);
+    assert.equal(s.badgeText.at(-1).text, "!", mode);
+    assert.equal(s.toastCalls.length, 1, mode);
+    assert.deepEqual(s.revokedUrls, [s.objectUrls[0]], mode);
+    assert.equal(s.anchors[0].removed, true, mode);
+    // El único temporizador es el del badge; no se programa la revocación a 60 s.
+    assert.equal(s.timeouts.some((t) => t.ms === 60000), false, mode);
+  }
+});
+
+test("si falla tras crear la URL del Blob, se revoca y se retira el enlace", () => {
+  const h = createHarness();
+  const originalCreate = h.context.document.createElement;
+  h.context.document.createElement = (tag) => {
+    const anchor = originalCreate(tag);
+    anchor.click = () => {
+      throw new Error("clic fallido");
+    };
+    return anchor;
+  };
+  const result = h.context.triggerTextDownload("texto ficticio", "ficticio.txt");
+  assert.equal(result.ok, false);
+  assert.match(result.reason, /clic fallido/);
+  assert.deepEqual(h.state.revokedUrls, [h.state.objectUrls[0]]);
+  assert.equal(h.state.anchors[0].removed, true);
+});
+
+test("página donde ni la descarga ni el aviso se pueden inyectar: queda el badge rojo", async () => {
+  const h = createHarness();
+  h.state.behavior = "throwall";
+  await downloadViaMenu(h, "Texto ficticio", { tabId: 5 });
+  const s = h.state;
+  // Intento de descarga + intento de aviso, ambos rechazados sin excepción hacia fuera.
+  assert.equal(s.executeScriptCalls.length, 2);
+  assert.equal(s.badgeText.at(-1).text, "!");
+  assert.equal(s.badgeColor.at(-1).color, "#c0392b");
+  assert.equal(s.warnings.length, 2);
+  assert.equal(s.errors.length, 0);
 });
 
 test("manifest: permisos exactos, host_permissions y sin downloads", () => {
