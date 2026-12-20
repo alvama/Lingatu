@@ -5,7 +5,7 @@
 Your bookmarks, in a file you own — no account, no cloud, no server.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.10.0-blue.svg)](https://github.com/alvama/Lingatu/releases/tag/v1.10.0)
+[![Version](https://img.shields.io/badge/version-1.11.0-blue.svg)](https://github.com/alvama/Lingatu/releases/tag/v1.11.0)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/kljfmjpiflhpedkbcldmkomhmepnimdl.svg)](https://chromewebstore.google.com/detail/lingatu-connector/kljfmjpiflhpedkbcldmkomhmepnimdl)
 
 ![Importing bookmarks into Lingatu by dragging a browser export file onto the page](docs/img/import.gif)
@@ -48,6 +48,8 @@ Full functional and technical detail in [`docs/ESPECIFICACIONES.md`](docs/ESPECI
 ## Browser extension
 
 The optional **[Lingatu Connector](https://chromewebstore.google.com/detail/lingatu-connector/kljfmjpiflhpedkbcldmkomhmepnimdl)** extension adds a one-click "save this tab" button: it captures the active tab's URL, title, and description, checks whether it's already in Lingatu, and opens the add-link form pre-filled if it isn't.
+
+From the right-click menu it can also **add the text you've selected as a note** on a link, or **save it as a `.txt` file** (*Save selection as TXT*): exactly the selected text, UTF-8, named after the page, with no need to open Lingatu or save the link first. Nothing leaves your computer. The TXT option arrives with Connector 1.4.0: the Chrome Web Store version updates itself once Google approves it, and the [release ZIP](https://github.com/alvama/Lingatu/releases/latest) has it today.
 
 Because `lingatu.html` runs on `file://`, the extension needs one extra permission after installing it:
 

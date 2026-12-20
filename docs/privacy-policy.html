@@ -15,7 +15,7 @@
 </head>
 <body>
   <h1>Política de privacidad — Lingatu Connector</h1>
-  <p class="updated">Última actualización: 7 de agosto de 2026</p>
+  <p class="updated">Última actualización: 20 de diciembre de 2026</p>
 
   <h2>Resumen</h2>
   <p>Lingatu Connector es una extensión de navegador que captura el título,
@@ -39,6 +39,17 @@
   único dato de configuración: la URL <code>file://</code> de la copia de
   <code>lingatu.html</code> del usuario. Ningún otro dato de navegación se
   almacena.</p>
+  <p>Al usar el menú del botón derecho sobre un texto seleccionado:</p>
+  <ul>
+    <li><strong>«Añadir selección como nota en Lingatu»</strong> pasa el texto
+    seleccionado, dentro del propio navegador, a la copia de
+    <code>lingatu.html</code> del usuario, que lo guarda como nota del enlace.</li>
+    <li><strong>«Guardar selección como TXT»</strong> crea en la propia pestaña,
+    en el navegador, un archivo <code>.txt</code> con ese texto y lo descarga
+    con el nombre de la página. La extensión no guarda ese texto, ni el
+    archivo, ni el título de la página: lo hace el navegador en la carpeta de
+    descargas del usuario.</li>
+  </ul>
   <p><strong>Ninguno de estos datos sale nunca del dispositivo del
   usuario.</strong> La extensión no realiza llamadas de red, no tiene
   backend, no usa analítica ni servicios de terceros.</p>
@@ -82,7 +93,12 @@
     <code>lingatu.html</code>. No data is ever sent to any server: there is
     no backend, no analytics, no ads, and no accounts. The extension stores
     only one setting locally (the <code>file://</code> URL of the user's
-    lingatu.html) via <code>chrome.storage.local</code>. The companion web
+    lingatu.html) via <code>chrome.storage.local</code>. When the user picks
+    "Add selection as a note" or "Save selection as TXT" from the right-click
+    menu, the selected text stays inside the browser: it is handed to the
+    user's local <code>lingatu.html</code>, or written to a <code>.txt</code>
+    file downloaded by the browser itself; the extension does not store it.
+    The companion web
     app <code>lingatu.html</code> stores links in the browser's own
     <code>localStorage</code> and fetches favicon images from Google's public
     favicon service for the domains of saved links — the only network call

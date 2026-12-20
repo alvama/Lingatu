@@ -4,7 +4,7 @@
     "description": "Nombre de la extensión, visible en la tienda y en chrome://extensions."
   },
   "extDescription": {
-    "message": "Guarda marcadores: añade la pestaña activa a tu Lingatu local y, con el clic derecho, la selección como nota del enlace.",
+    "message": "Guarda marcadores: añade la pestaña activa a tu Lingatu local y, con el clic derecho, la selección como nota o como TXT.",
     "description": "Descripción de la extensión en la tienda."
   },
   "actionTitle": {
