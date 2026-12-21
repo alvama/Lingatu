@@ -49,7 +49,7 @@ Detalle funcional y técnico completo en [`docs/ESPECIFICACIONES.md`](docs/ESPEC
 
 La extensión opcional **[Lingatu Connector](https://chromewebstore.google.com/detail/lingatu-connector/kljfmjpiflhpedkbcldmkomhmepnimdl)** añade un botón de "guardar esta pestaña" con un clic: captura la URL, el título y la descripción de la pestaña activa, comprueba si ya está en Lingatu y, si no, abre el formulario de alta precargado.
 
-Desde el menú del clic derecho también puede **añadir el texto seleccionado como nota** de un enlace o **guardarlo en un archivo `.txt`** («Guardar selección como TXT»): exactamente el texto seleccionado, en UTF-8, con el nombre de la página, sin abrir Lingatu ni guardar antes el enlace. Nada sale de tu equipo. La opción de TXT llega con Connector 1.4.0: la versión de la Chrome Web Store se actualiza sola cuando Google la apruebe, y el [ZIP de la release](https://github.com/alvama/Lingatu/releases/latest) ya la incluye.
+Desde el menú del clic derecho también puede **añadir el texto seleccionado como nota** de un enlace o **guardarlo en un archivo `.txt`** («Guardar selección como TXT»): exactamente el texto seleccionado, en UTF-8, con el nombre de la página, sin abrir Lingatu ni guardar antes el enlace. Nada sale de tu equipo. La opción de TXT llega con Connector 1.4.0, ya disponible en la Chrome Web Store: si ya tienes la extensión instalada, Chrome la actualiza sola.
 
 Como `lingatu.html` se ejecuta en `file://`, la extensión necesita un permiso adicional tras instalarla:
 

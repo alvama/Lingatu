@@ -49,7 +49,7 @@ Full functional and technical detail in [`docs/ESPECIFICACIONES.md`](docs/ESPECI
 
 The optional **[Lingatu Connector](https://chromewebstore.google.com/detail/lingatu-connector/kljfmjpiflhpedkbcldmkomhmepnimdl)** extension adds a one-click "save this tab" button: it captures the active tab's URL, title, and description, checks whether it's already in Lingatu, and opens the add-link form pre-filled if it isn't.
 
-From the right-click menu it can also **add the text you've selected as a note** on a link, or **save it as a `.txt` file** (*Save selection as TXT*): exactly the selected text, UTF-8, named after the page, with no need to open Lingatu or save the link first. Nothing leaves your computer. The TXT option arrives with Connector 1.4.0: the Chrome Web Store version updates itself once Google approves it, and the [release ZIP](https://github.com/alvama/Lingatu/releases/latest) has it today.
+From the right-click menu it can also **add the text you've selected as a note** on a link, or **save it as a `.txt` file** (*Save selection as TXT*): exactly the selected text, UTF-8, named after the page, with no need to open Lingatu or save the link first. Nothing leaves your computer. The TXT option arrives with Connector 1.4.0, now available on the Chrome Web Store: if you already have the extension installed, Chrome updates it automatically.
 
 Because `lingatu.html` runs on `file://`, the extension needs one extra permission after installing it:
 
