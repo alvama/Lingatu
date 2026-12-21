@@ -7,6 +7,14 @@ y este proyecto usa [Versionado Semántico](https://semver.org/lang/es/).
 
 ## [Sin publicar]
 
+### Cambiado
+
+- **Documentación**: Google aprobó Lingatu Connector 1.4.0 y la Chrome Web
+  Store ya la ofrece (el 21 de diciembre de 2026 figuraba como versión
+  publicada). Los README dejan de condicionar «Guardar selección como TXT» a la
+  aprobación; quien ya tiene la extensión la recibe actualizada de forma
+  automática. Sin cambios de código ni de versión.
+
 ## [1.11.0] - 2026-12-20
 
 Lingatu pasa a la **1.11.0** y Lingatu Connector a la **1.4.0**. La aplicación
